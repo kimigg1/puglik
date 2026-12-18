@@ -1,0 +1,40 @@
+name: Puglik
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cc -std=c11 -O2 -Ifirmware/main tests/core_test.c firmware/main/core.c -lm -o /tmp/core
+          /tmp/core
+          cc -std=c11 -O2 -Ifirmware/main tests/gbjs_test.c firmware/main/gbjs.c -lm -o /tmp/gb
+          /tmp/gb
+          cc -std=c11 -O2 -Ifirmware/main tests/preview.c firmware/main/pug_motion.c -lm -o /tmp/eyes
+          /tmp/eyes
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install wordfreq==3.1.1 numpy
+          python -m unittest discover -s tools/chat
+  board:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.5.5
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          idf.py -C firmware build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: puglik-esp32s3
+          path: |
+            firmware/build/puglik.bin
+            firmware/build/bootloader/bootloader.bin
+            firmware/build/partition_table/partition-table.bin
+            firmware/build/ota_data_initial.bin
+            firmware/build/flash_args

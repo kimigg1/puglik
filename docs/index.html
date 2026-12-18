@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пуглик · Выражения глаз</title>
+<style>
+*{box-sizing:border-box}body{background:#101012;color:#f8f6fa;font:16px/1.45 system-ui,sans-serif;margin:0}main{max-width:1180px;padding:0 36px;margin:auto}header,.row,nav{display:flex;align-items:center;gap:12px}header{justify-content:space-between;padding:25px 0;border-bottom:1px solid #303036}header b{font-size:23px;letter-spacing:-.7px}b em{display:inline-block;background:#ff60ac;width:11px;height:16px;border-radius:68% 32% 64% 36%;transform:rotate(25deg);margin-right:3px}b em+em{position:relative;top:-3px;margin-right:10px}button,input,a{font:inherit;color:inherit}button{border:none;border-radius:30px;background:#27272c;padding:11px 20px;cursor:pointer;font-size:15px;transition:background .16s}button:hover,button:focus-visible{background:#3a363d}button[aria-pressed=true],.solid{background:#ff89bd;color:#230f1b}.solid:hover{background:#ffb1d4}button:disabled{opacity:.38;cursor:default}#usb{font-weight:600}small,.hint,footer{color:#aaa6b1;font-size:14px}small{letter-spacing:.1em;font-size:12px;color:#ff89bd;text-transform:uppercase}h1{font-size:clamp(34px,4.2vw,66px);margin:8px 0 18px;font-weight:650;letter-spacing:-.055em;line-height:1.04}section{display:grid;grid-template-columns:1fr 1.12fr;align-items:center;padding:44px 0;gap:5%}#stage{aspect-ratio:1;max-width:395px;width:95%;margin:auto;border-radius:50%;background:#000;box-shadow:0 0 0 2px #38373d,0 0 0 9px #1c1c20,0 15px 45px #0005;overflow:hidden;position:relative}video{display:block;width:100%;height:100%;object-fit:cover}#stage video{width:85%;height:85%;margin:7.5% auto}#desc{margin:8px 0 23px;color:#b9b6c1;max-width:420px;min-height:44px}#message{max-width:425px;min-height:44px;margin:17px 0 0}.row{flex-wrap:wrap;gap:8px}#pause{min-width:100px}nav{justify-content:space-between;border-top:1px solid #323238;padding:25px 0;flex-wrap:wrap}input{background:#1d1d21;border:1px solid #3b3941;border-radius:28px;padding:12px 19px;width:230px;max-width:100%}#list{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}#list button{border:1px solid #2e2e33;overflow:hidden;text-align:left;background:#1a1a1d;padding:0;border-radius:19px;color:#faf8fa}#list button:hover,#list button[aria-pressed=true]{border-color:#ff8bbc;background:#2e202a}#list video{height:auto;aspect-ratio:1.35;object-fit:cover;background:#000;pointer-events:none}#list span{padding:13px 15px;display:block;font-weight:550;font-size:15px}#list i{color:#98959f;font-size:12px;font-style:normal;margin-right:11px;font-variant-numeric:tabular-nums}footer{margin:40px 0;padding-top:20px;border-top:1px solid #303035}a{color:#ffc1df;text-decoration:none}
+@media(max-width:850px){#list{grid-template-columns:repeat(3,1fr)}main{padding:0 20px}button{padding:10px 14px}#list span{padding:11px}}
+@media(max-width:660px){section{display:flex;flex-direction:column;gap:24px;padding:28px 0 15px;text-align:center}#stage{width:72vw}#list{grid-template-columns:repeat(2,1fr)}.row{justify-content:center}header small{display:none}header{padding:17px 0}#desc,#message{min-height:0}nav{justify-content:center}input{width:100%}#list span{font-size:14px}}
+</style>
+</head>
+<body><main>
+<header><b><em></em><em></em>Пуглик</b><div class="row"><small>Версия 2.0</small><button id="usb">Подключить USB</button></div></header>
+<section><div id="stage"><video id="big" muted loop playsinline autoplay aria-label="Выбранная анимация"></video></div>
+<div><small id="counter"></small><h1 id="title"></h1><p id="desc"></p>
+<div class="row"><button id="prev" aria-label="Предыдущий клип">←</button><button id="pause">Пауза</button><button id="next" aria-label="Следующий клип">→</button><button class="solid" id="send" disabled>На Пуглика</button></div>
+<p class="hint" id="message" aria-live="polite">Галерея работает без платы. Для показа на устройстве останови программу чата и подключи USB.</p></div></section>
+<nav><div class="row" id="filters"><button data-set="0" aria-pressed="true">Все 80</button><button data-set="1">Новые 30</button><button data-set="2">Реакции</button><button data-set="3">Переходы</button></div><input id="query" type="search" placeholder="Найти эмоцию" aria-label="Поиск"></nav>
+<div id="list"></div>
+<footer>Кадры отрисованы кодом прошивки. Для выбора формы и цвета глаз удерживай палец на лице Пуглика. <a href="https://github.com/kimigg1/puglik">Исходники и инструкция ↗</a></footer>
+</main>
+<script>
+const names="Спокойствие|Радость|Грусть|Злость|Удивление|Сонливость|Сон|Скепсис|Любопытство|Любовь|Голова кругом|Ой!|В тумане|Прищурился|Укачало|Приболел|Устал|Без сил|Раздражение|Ярость|Гнев|Ворчание|Возмущение|Задира|Обида|Отвращение|Подозрение|Ирония|Испуг|Волнение|Уныние|Одиночество|Пасмурно|Апатия|Застенчивость|Самодовольство|Скука|Шок|Смятение|Задумался|Восторг|Озорство|Доволен|Уют|Да|Нет|Поцелуй|Подмигнул|Хлопок|Искры|Смущение|Дождик|Пузыри|Вращение|Котик|Апчхи|Мороз|Жарко|Песенка|Хихиканье|Прятки|Прыжки|Эврика|Икота|Ниндзя|Конфетти|Чтение|Влюблён|Орбита|Зевок|Молния|Радуга|Проголодался|Прищур|Бабочка|Сновидение|Пробуждение|Моргание|Засыпание|Взгляд".split("|")
+const $=id=>document.getElementById(id),big=$("big"),list=$("list"),num=n=>String(n+1).padStart(2,"0")
+let selected=49,filter=0,port=null,reader=null,ready=false,paused=matchMedia("(prefers-reduced-motion: reduce)").matches
+function play(v){if(!paused)v.play().catch(()=>{});else v.pause()}
+function choose(i){
+ selected=(i+80)%80
+ $("title").textContent=names[selected];$("counter").textContent="Глаза   /   "+num(selected)+" из 80"
+ $("desc").textContent=selected>=76?"Переход между состояниями. На устройстве длительность зависит от события.":selected>=46?"Новая анимация. На устройстве применяются твоя палитра и форма глаз.":"Выражение Пуглика в классическом розовом стиле. На движение глаз влияют касания и наклон."
+ big.src="eyes/"+selected+".mp4#t=0.15";play(big)
+ for(const b of list.children)b.setAttribute("aria-pressed",+b.dataset.id===selected)
+ $("send").disabled=!ready || selected>=76
+}
+const observer=new IntersectionObserver(items=>items.forEach(e=>{let v=e.target;if(e.isIntersecting){if(!v.src)v.src=v.dataset.src;play(v)}else v.pause()}))
+function draw(){
+ observer.disconnect();list.replaceChildren()
+ names.forEach((s,i)=>{
+ if(filter===1&&(i<46||i>=76)||filter===2&&i>=46||filter===3&&i<76||!s.toLowerCase().includes($("query").value.toLowerCase().trim()))return
+ const b=document.createElement("button"),v=document.createElement("video")
+ b.dataset.id=i;b.setAttribute("aria-pressed",i===selected);v.muted=v.loop=v.playsInline=true;v.dataset.src="eyes/"+i+".mp4#t=0.2"
+ b.innerHTML="<span><i>"+num(i)+"</i>"+s+"</span>";b.prepend(v);observer.observe(v)
+ b.onclick=()=>{choose(i);window.scrollTo({top:0,behavior:paused?"instant":"smooth"})};list.append(b)
+ })
+ if(!list.children.length)list.textContent="Ничего не найдено"
+}
+$("filters").onclick=e=>{if(e.target.dataset.set===undefined)return;filter=+e.target.dataset.set
+ for(const b of $("filters").children)b.setAttribute("aria-pressed",b===e.target);draw()}
+$("query").oninput=draw
+$("prev").onclick=()=>choose(selected-1);$("next").onclick=()=>choose(selected+1)
+$("pause").textContent=paused?"Играть":"Пауза"
+$("pause").onclick=()=>{paused=!paused;$("pause").textContent=paused?"Играть":"Пауза";play(big);draw()}
+async function closePort(){
+ ready=false;$("send").disabled=true;$("usb").textContent="Подключить USB"
+ if(reader)await reader.cancel().catch(()=>{})
+ if(port)await port.close().catch(()=>{})
+ port=null
+}
+$("usb").onclick=async()=>{
+ if(port){await closePort();$("message").textContent="Порт свободен. Можно снова запустить чат.";return}
+ if(!navigator.serial){$("message").textContent="Для USB открой страницу в Vivaldi на компьютере.";return}
+ try{
+ port=await navigator.serial.requestPort({filters:[{usbVendorId:0x303a,usbProductId:0x1001}]})
+ await port.open({baudRate:115200});await port.setSignals({dataTerminalReady:true,requestToSend:false})
+ $("usb").textContent="Отключить";$("message").textContent="Жду данные Пуглика…"
+ reader=port.readable.getReader();const decoder=new TextDecoder();let rest=""
+ try{while(true){
+ const {done,value}=await reader.read();if(done)break
+ const lines=(rest+decoder.decode(value,{stream:true})).split("\n");rest=lines.pop().slice(-1024)
+ for(const line of lines)if(line.startsWith("@S ")){try{
+ const data=JSON.parse(line.slice(3));if(data.v!=="2.0.0")continue
+ ready=true;$("send").disabled=selected>=76
+ $("message").textContent="Пуглик 2.0   /   "+data.bat+"%   /   "+(data.sleep?"Сон":data.fps+" кадр/с")+"   /   Яркость "+data.brightness+"%"
+ }catch{}}
+ }}finally{reader.releaseLock();reader=null}
+ }catch(e){if(e.name!=="NotFoundError")$("message").textContent="Порт занят или отключён. Останови чат и проверь кабель.";await closePort()}
+}
+$("send").onclick=async()=>{
+ if(!ready||selected>=76)return
+ const w=port.writable.getWriter()
+ try{await w.write(new TextEncoder().encode("mood "+selected+"\n"))}finally{w.releaseLock()}
+}
+draw();choose(selected)
+</script></body></html>

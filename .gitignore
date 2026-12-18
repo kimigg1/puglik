@@ -1,0 +1,14 @@
+firmware/build/
+firmware/managed_components/
+firmware/sdkconfig
+firmware/sdkconfig.old
+out/
+*.log
+.venv/
+__pycache__/
+*.dpapi
+.env
+node_modules/
+*.wav
+*.bin
+*.zip
