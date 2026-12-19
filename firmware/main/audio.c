@@ -1,126 +1,101 @@
 #include "app.h"
 #include "bsp/esp-bsp.h"
 #include "esp_codec_dev.h"
-#include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include <math.h>
-#include <string.h>
 
 static TaskHandle_t task;
-static uint8_t *stream;
-static unsigned size, cursor;
-static bool sealed, playing;
-static int tone;
-static unsigned phase;
-static const unsigned capacity = 320000;
-
-static int hex(char v)
+static int pitch, frames, voice;
+void audio_notify(void)
 {
-    if (v >= '0' && v <= '9')
-        return v - '0';
-    if (v >= 'a' && v <= 'f')
-        return v - 'a' + 10;
-    return -1;
-}
-bool audio_busy(void)
-{
-    return stream != NULL;
-}
-void audio_stop_live(void)
-{
-    free(stream);
-    stream = NULL;
-    cursor = size = 0;
-    sealed = playing = false;
-}
-bool audio_chunk(const char *data, unsigned at, unsigned *ack)
-{
-    *ack = size;
-    size_t n = strlen(data);
-    if (!n || (n & 1) || n > 896 || at > size || n / 2 > capacity - at || sealed)
-        return false;
-    if (at < size)
-        return at + n / 2 == size;
-    if (!stream)
-        stream = heap_caps_malloc(capacity, MALLOC_CAP_SPIRAM);
-    if (!stream)
-        return false;
-    for (int i = 0; i < n; i += 2) {
-        int a = hex(data[i]), b = hex(data[i + 1]);
-        if (a < 0 || b < 0)
-            return false;
-        stream[size + i / 2] = (a << 4) | b;
-    }
-    *ack = size += n / 2;
-    app.audio_bytes += n / 2;
-    if (size - cursor >= 4096)
-        playing = true;
-    if (task && playing)
-        xTaskNotifyGive(task);
-    return true;
-}
-void audio_commit(void)
-{
-    if (!stream || cursor == size) {
-        audio_stop_live();
-        return;
-    }
-    sealed = playing = true;
     if (task)
         xTaskNotifyGive(task);
 }
-void chirp(int pitch)
+void chirp(int hz)
 {
-    if (!app.prefs.sound || app.prefs.quiet || chat_recording() || stream || !task)
+    if (!app.prefs.sound || app.prefs.quiet || app.dark)
         return;
-    tone = pitch;
-    phase = 0;
-    xTaskNotifyGive(task);
+    pitch = LV_CLAMP(120, hz, 1750);
+    voice = app.pet.clip;
+    frames = 0;
+    audio_notify();
 }
-static bool synth(int16_t *buf)
+static void generate(int16_t *out)
 {
-    if (playing && !sealed && size - cursor < 320)
-        playing = false;
-    if (playing) {
-        for (int i = 0; i < 320; i++) {
-            if (cursor >= size) {
-                buf[i] = 0;
-                continue;
-            }
-            unsigned u = 255 - stream[cursor++];
-            int val = (((u & 15) * 8 + 132) << ((u >> 4) & 7)) - 132;
-            buf[i] = (u & 128) ? -val : val;
-        }
-        if (sealed && size == cursor)
-            audio_stop_live();
-        return true;
+    static float phase;
+    if (!frames)
+        phase = 0;
+    for (int i = 0; i < 320; i++) {
+        float t = (frames * 320 + i) / 3200.f;
+        float hz = pitch * (.83f + .35f * t);
+        if (voice == MOOD_LOVE || voice == MOOD_COMFY)
+            hz = 340 + 48 * sinf(t * 33);
+        else if (voice == MOOD_ANGRY || voice == MOOD_FURIOUS || voice == MOOD_ANNOYED)
+            hz = 185 - 70 * t + 22 * sinf(t * 72);
+        else if (voice == MOOD_SAD || voice == MOOD_SLEEPY || voice == MOOD_HURT)
+            hz = pitch * (1 - .5f * t);
+        else if (voice == MOOD_DIZZY || voice == MOOD_SHOCKED)
+            hz = 640 + 250 * sinf(t * 21);
+        else if (voice == MOOD_HAPPY || voice == MOOD_GIGGLE || voice == MOOD_SING)
+            hz += t > .45f ? 210 : 0;
+        else if (voice == MOOD_CAT || voice == MOOD_CHEEKY)
+            hz += 135 * sinf(t * 5);
+        phase += hz * .00039269908f;
+        out[i] = (int16_t)(3200 * sinf(phase) * sinf(t * 3.14159265f));
     }
-    if (!tone)
-        return false;
-    for (int i = 0; i < 320; i++, phase++) {
-        float t = phase / 16000.f;
-        buf[i] = (int16_t)(3200 * sinf(6.283185f * (tone * t + 420 * t * t)) * sinf(3.141593f * t / .16f));
-    }
-    if (phase >= 2560)
-        tone = 0;
-    return true;
+    if (++frames >= 10)
+        pitch = 0;
 }
-static void work(void *arg)
+// Samples only exist in one short block on the device. Nothing goes over USB or BLE.
+static void measure(const int16_t *samples)
 {
-    static int16_t block[320];
+    static int low;
+    static uint32_t last;
+    int peak = 0, cross = 0;
+    float sum = 0;
+    for (int i = 0; i < 320; i++) {
+        int v = abs(samples[i]);
+        if (v > peak)
+            peak = v;
+        if (i && (samples[i] < 0) != (samples[i - 1] < 0))
+            cross++;
+        sum += (float)v * v;
+    }
+    app.peak = peak;
+    app.db = (int)LV_CLAMP(0.f, 94.f + 10.f * log10f((sum / 320 + 1) / 1073741824.f), 110.f);
+    low = peak > 2400 && cross < 44 ? low + 1 : 0;
+    uint32_t now = now_ms();
+    if (app.page != HOME || app.dark || now - last < 2400)
+        return;
+    if (low >= 9 && app.prefs.breath) {
+        react(&app.pet, MOOD_SNEEZE, 2300, now);
+        last = now;
+        low = 0;
+        chirp(825);
+    } else if (peak > 21000 && cross > 50 && app.prefs.noise) {
+        react(&app.pet, MOOD_SHOCKED, 2150, now);
+        last = now;
+        chirp(1100);
+    }
+}
+static void work(void *unused)
+{
+    static int16_t data[320];
     esp_codec_dev_handle_t speaker = bsp_audio_codec_speaker_init();
     esp_codec_dev_handle_t mic = bsp_audio_codec_microphone_init();
     esp_codec_dev_sample_info_t fmt = {.sample_rate = 16000, .channel = 1, .bits_per_sample = 16};
     bool output = false, input = false;
     for (;;) {
         lock();
-        bool rec = chat_recording();
-        bool monitor = app.page == SOUND && !app.dark;
-        bool listen = rec || monitor;
-        bool play = !listen && synth(block);
-        if (listen)
-            tone = 0;
+        bool play = pitch && !app.dark && app.prefs.sound && !app.prefs.quiet;
+        if (play)
+            generate(data);
+        else
+            pitch = 0;
+        bool listen = !play && !app.dark &&
+                      (app.page == SOUND || (app.page == HOME && (app.prefs.breath || app.prefs.noise) &&
+                                             !eco(app.prefs, app.pct)));
         unlock();
         if (input && !listen) {
             esp_codec_dev_close(mic);
@@ -143,30 +118,17 @@ static void work(void *arg)
             esp_codec_dev_set_in_gain(mic, 24);
             input = true;
         }
-        if (listen && input && esp_codec_dev_read(mic, block, sizeof block) == ESP_CODEC_DEV_OK) {
+        if (listen && input && esp_codec_dev_read(mic, data, sizeof data) == ESP_CODEC_DEV_OK) {
             lock();
-            if (rec && chat_recording())
-                chat_audio(block, 320);
-            if (monitor) {
-                int peak = 0;
-                for (int i = 0; i < 320; i++)
-                    if (abs(block[i]) > peak)
-                        peak = abs(block[i]);
-                app.peak = peak;
-            }
+            measure(data);
             unlock();
         } else if (play && output)
-            esp_codec_dev_write(speaker, block, sizeof block);
+            esp_codec_dev_write(speaker, data, sizeof data);
         else
-            vTaskDelay(pdMS_TO_TICKS(30));
+            vTaskDelay(pdMS_TO_TICKS(40));
     }
-}
-void audio_notify(void)
-{
-    if (task)
-        xTaskNotifyGive(task);
 }
 void audio_start(void)
 {
-    xTaskCreatePinnedToCore(work, "audio", 5120, NULL, 5, &task, 0);
+    xTaskCreatePinnedToCore(work, "audio", 6144, NULL, 5, &task, 0);
 }

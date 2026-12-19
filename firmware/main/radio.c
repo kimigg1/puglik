@@ -19,9 +19,9 @@ void ble_store_config_init(void);
 static atomic_int handle = BLE_HS_CONN_HANDLE_NONE;
 static atomic_bool synced, secured, subscribed;
 static uint8_t address;
-static uint16_t tx, media, mouse;
+static uint16_t tx, media, mouse, keys;
 static uint32_t fast_end;
-static int mode;
+static atomic_int mode;
 static bool fast;
 static QueueHandle_t incoming;
 typedef struct {
@@ -32,19 +32,21 @@ static int receive(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ct
 {
     if (ctx->op == BLE_GATT_ACCESS_OP_READ_CHR)
         return 0;
-    if (!secured)
+    if (!secured || conn != handle || mode != 1)
         return BLE_ATT_ERR_INSUFFICIENT_ENC;
     packet_t packet;
     if (ble_hs_mbuf_to_flat(ctx->om, packet.data, sizeof packet.data, &packet.size))
         return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
     return xQueueSend(incoming, &packet, 0) == pdTRUE ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
 }
-static const uint8_t map[] = {
-    0x05, 0x0c, 0x09, 1,    0xa1, 1,    0x85, 1,    0x15, 0,    0x26, 0xff, 3, 0x19, 0,    0x2a,
-    0xff, 3,    0x75, 16,   0x95, 1,    0x81, 0,    0xc0, 5,    1,    9,    2, 0xa1, 1,    0x85,
-    2,    9,    1,    0xa1, 0,    5,    9,    0x19, 1,    0x29, 3,    0x15, 0, 0x25, 1,    0x95,
-    3,    0x75, 1,    0x81, 2,    0x95, 1,    0x75, 5,    0x81, 1,    5,    1, 9,    0x30, 9,
-    0x31, 9,    0x38, 0x15, 0x81, 0x25, 0x7f, 0x75, 8,    0x95, 3,    0x81, 6, 0xc0, 0xc0};
+static const uint8_t map[] = {0x05, 0x0c, 0x09, 1,    0xa1, 1,    0x85, 1,    0x15, 0,    0x26, 0xff, 3,
+                              0x19, 0,    0x2a, 0xff, 3,    0x75, 16,   0x95, 1,    0x81, 0,    0xc0, 5,
+                              1,    9,    2,    0xa1, 1,    0x85, 2,    9,    1,    0xa1, 0,    5,    9,
+                              0x19, 1,    0x29, 3,    0x15, 0,    0x25, 1,    0x95, 3,    0x75, 1,    0x81,
+                              2,    0x95, 1,    0x75, 5,    0x81, 1,    5,    1,    9,    0x30, 9,    0x31,
+                              9,    0x38, 0x15, 0x81, 0x25, 0x7f, 0x75, 8,    0x95, 3,    0x81, 6,    0xc0,
+                              0xc0, 5,    1,    9,    6,    0xa1, 1,    0x85, 3,    5,    7,    0x19, 0,
+                              0x29, 0x65, 0x15, 0,    0x25, 0x65, 0x75, 8,    0x95, 1,    0x81, 0,    0xc0};
 static int hid_read(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctx, void *arg)
 {
     uint8_t bytes[4] = {0};
@@ -58,6 +60,12 @@ static int hid_read(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *c
         len = 2;
         break;
     case 3:
+        if (ctx->op == BLE_GATT_ACCESS_OP_READ_DSC) {
+            bytes[0] = 3;
+            bytes[1] = 1;
+            len = 2;
+            break;
+        }
         ptr = map;
         len = sizeof map;
         break;
@@ -110,6 +118,7 @@ static const struct ble_gatt_svc_def services[] = {
               .arg = (void *)5},
              REPORT(1, media),
              REPORT(2, mouse),
+             REPORT(3, keys),
              {0}}},
     {0}};
 static int events(struct ble_gap_event *ev, void *arg)
@@ -157,29 +166,28 @@ static void advertise(bool quick)
     fast = quick;
     ble_gap_adv_start(address, NULL, BLE_HS_FOREVER, &p, events, NULL);
 }
-static void notify(uint16_t value, const void *ptr, size_t n)
+static bool notify(uint16_t value, const void *ptr, size_t n)
 {
     if (!secured)
-        return;
+        return false;
     struct os_mbuf *buf = ble_hs_mbuf_from_flat(ptr, n);
-    if (buf)
-        ble_gatts_notify_custom(handle, value, buf);
+    return buf && !ble_gatts_notify_custom(handle, value, buf);
 }
-static void transmit(const char *s)
+static bool transmit(const char *s)
 {
     if (!subscribed || !secured || mode != 1)
-        return;
+        return false;
     int mtu = ble_att_mtu(handle) - 3;
     if (mtu < 20)
-        return;
-    for (int n = strlen(s); n > 0; n -= mtu) {
-        if (n <= mtu) {
-            notify(tx, s, n);
-            break;
-        }
-        notify(tx, s, mtu);
-        s += mtu;
+        return false;
+    for (size_t n = strlen(s); n;) {
+        size_t part = n > (size_t)mtu ? (size_t)mtu : n;
+        if (!notify(tx, s, part))
+            return false;
+        s += part;
+        n -= part;
     }
+    return true;
 }
 void ble_media(int key)
 {
@@ -196,6 +204,25 @@ void pointer(int x, int y, int wheel, int press)
         return;
     int8_t data[] = {press, x, y, wheel};
     notify(mouse, data, 4);
+}
+void slide(bool next)
+{
+    if (mode != 2 || !secured)
+        return;
+    uint8_t key = next ? 0x4e : 0x4b;
+    notify(keys, &key, 1);
+    key = 0;
+    notify(keys, &key, 1);
+}
+void reset_links(void)
+{
+
+    if (synced) {
+        if (handle != BLE_HS_CONN_HANDLE_NONE)
+            ble_gap_terminate(handle, BLE_ERR_REM_USER_CONN_TERM);
+        ble_store_clear();
+        fast_end = now_ms() + 20000;
+    }
 }
 static int tz(void)
 {
@@ -216,7 +243,7 @@ static void init_radio(void)
     if (started)
         return;
     started = true;
-    incoming = xQueueCreateWithCaps(14, sizeof(packet_t), MALLOC_CAP_SPIRAM);
+    incoming = xQueueCreateWithCaps(28, sizeof(packet_t), MALLOC_CAP_SPIRAM);
     if (!incoming || nimble_port_init() != ESP_OK)
         return;
     ble_svc_gap_init();
@@ -243,6 +270,7 @@ void ble_tick(void)
     static bool idle;
     static uint32_t step_at, update;
     static int steps;
+    static unsigned interval;
     int want = app.charge_rest ? 0 : app.prefs.radio;
     if (want && !started)
         init_radio();
@@ -263,8 +291,11 @@ void ble_tick(void)
             app.connected = false;
             update = now;
         }
-        if (gb_on())
+        if (gb_on()) {
             gb_link(false);
+            step_at = 0;
+            interval = 0;
+        }
         if (mode) {
             bool quick = !due(now, fast_end) && !app.dark;
             if (ble_gap_adv_active() && fast != quick)
@@ -272,7 +303,8 @@ void ble_tick(void)
             if (!ble_gap_adv_active())
                 advertise(quick);
         }
-        xQueueReset(incoming);
+        if (uxQueueMessagesWaiting(incoming))
+            xQueueReset(incoming);
         return;
     }
     app.connected = secured;
@@ -286,16 +318,28 @@ void ble_tick(void)
         idle = slow;
         update = now + 3600000;
     }
+    if (gb_on() && (mode != 1 || !secured))
+        gb_link(false);
     if (mode == 1 && secured) {
-        if (gb_on() != subscribed)
+        if (gb_on() != subscribed) {
             gb_link(subscribed);
+            step_at = now;
+        }
         packet_t packet;
-        while (xQueueReceive(incoming, &packet, 0) == pdTRUE)
-            gb_feed(packet.data, packet.size);
+        // Hold writes during discovery until the encrypted UART subscription is ready.
+        if (gb_on())
+            for (int i = 0; i < 16 && xQueueReceive(incoming, &packet, 0) == pdTRUE; i++)
+                gb_feed(packet.data, packet.size);
+        if (interval != gb_activity_seconds()) {
+            interval = gb_activity_seconds();
+            step_at = now;
+        }
         if (gb_on() && due(now, step_at)) {
+            if (steps > app.pet.steps)
+                steps = 0;
             gb_steps(app.pet.steps - steps);
             steps = app.pet.steps;
-            step_at = now + 600000;
+            step_at = now + interval * 1000;
         }
     }
 }

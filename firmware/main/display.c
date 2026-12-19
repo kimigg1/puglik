@@ -81,6 +81,7 @@ void screen(bool on)
         reg(0x10, NULL);
     }
     app.dark = !on;
+    audio_notify();
 }
 bool finger_down(void)
 {

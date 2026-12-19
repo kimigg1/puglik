@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 typedef struct {
-    void (*send)(const char *line);                 /* one line to the phone (the host adds nothing) */
+    bool (*send)(const char *line);                 /* one line to the phone (the host adds nothing) */
     void (*set_time)(int64_t unix_utc, int tz_min); /* the phone's clock: setTime() and E.setTimeZone() */
     int (*tz_min)(void);                            /* the local zone now, minutes east of UTC */
 } gb_host_t;
@@ -23,6 +23,7 @@ void gb_find_phone(bool ring);
 /* What the phone told us, for the clock, Puglik and the apps */
 typedef struct {
     bool have;
+    int wind, uv;
     int temp_c, hi_c, lo_c, hum, rain, code; /* code: OpenWeatherMap condition id */
     char txt[40], loc[40];
     int64_t at; /* unix time it came */
@@ -44,3 +45,21 @@ void gb_found(void);   /* a touch or a button: stop */
 extern void (*gb_on_find)(bool on);
 extern void (*gb_on_weather)(void);
 extern void (*gb_on_alarms)(void);
+typedef struct {
+    int64_t start;
+    int duration;
+    uint32_t id;
+    char label[96], place[80];
+} plan_t;
+typedef struct {
+    bool active;
+    char text[164], eta[24], turn[56], distance[32];
+    int meters;
+} route_t;
+const plan_t *gb_event(int index);
+const route_t *gb_route(void);
+bool gb_quick_reply(uint32_t, const char *);
+bool gb_sensitive(const char *);
+void gb_clear_private(void);
+void gb_sync_calendar(void);
+unsigned gb_activity_seconds(void);

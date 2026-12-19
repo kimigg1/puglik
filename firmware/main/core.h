@@ -10,6 +10,9 @@ typedef struct {
 } pet_t;
 typedef struct {
     uint8_t level, timeout, radio, sound, autoeco, mode, quiet, color, style, fx;
+    uint8_t theme, layout, no_shake, no_flip, no_lift, breath, noise, no_clock, no_bat, no_notify, no_loss,
+        no_nav, dev;
+    uint16_t goal;
 } settings_t;
 extern const unsigned sleep_seconds[5];
 void react(pet_t *, int, int, uint32_t);

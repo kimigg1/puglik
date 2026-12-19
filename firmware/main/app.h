@@ -1,14 +1,13 @@
 #pragma once
 #include "core.h"
 #include "lvgl.h"
-#include "chat.h"
 #include "gb.h"
 #include "pug_motion.h"
 LV_FONT_DECLARE(manrope)
 typedef enum {
     HOME,
     MENU,
-    CHAT,
+    MOBILE,
     CLOCK,
     FOCUS,
     TIMER,
@@ -30,23 +29,34 @@ typedef enum {
     MOODS,
     MAZE,
     XO,
-    CARD_QR,
+    CAMERA,
     INFO,
     CARE,
     GOAL,
     ALERT,
     LOOK,
     REMOTE,
-    BADGE,
+    THEMES,
+    LABYRINTH,
+    HEARTS,
+    ORACLE,
+    ROUTE,
+    CALENDAR,
+    ALARMS,
+    REPLIES,
+    DETAILS,
+    HISTORY,
     LAST
 } page_t;
 typedef struct {
     settings_t prefs;
     pet_t pet;
     int pct, mv, code, zone, peak;
-    bool usb, charging, dark, charge_rest, linked, connected, imu_ok, touch_ok, muted, sleeping;
-    uint32_t frames, skipped, last_input, pixels, startup, alert_at, audio_bytes;
+    bool usb, charging, dark, charge_rest, linked, connected, imu_ok, touch_ok, face_down, inverted;
+    uint32_t frames, skipped, last_input, pixels, startup, alert_at, last_sync;
     int fps, unlocked, minutes;
+    int16_t az;
+    int db;
     page_t page;
 } state_t;
 extern state_t app;
@@ -69,10 +79,15 @@ void audio_notify(void);
 bool finger_down(void);
 void audio_start(void);
 void chirp(int pitch);
-void audio_stop_live(void);
-bool audio_chunk(const char *, unsigned, unsigned *);
-void audio_commit(void);
-bool audio_busy(void);
+void motion_event(int);
+void life_save(void);
+void life_start(void);
+void life_tick(uint32_t);
+extern int joy[5];
+void care(int, int);
+void slide(bool);
+void pointer(int, int, int, int);
+void reset_links(void);
 void ble_start(void);
 void ble_tick(void);
 void ble_media(int key);

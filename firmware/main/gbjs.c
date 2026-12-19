@@ -55,8 +55,8 @@ static void sb_cp(sb_t *b, unsigned cp)
 
 static const char *sb_end(sb_t *b)
 {
-    if (b->j->used >= GBJS_TEXT)
-        b->j->used = GBJS_TEXT - 1;
+    if (b->start >= GBJS_TEXT || b->j->used >= GBJS_TEXT)
+        return NULL;
     b->j->text[b->j->used++] = 0;
     return b->j->text + b->start;
 }
@@ -274,8 +274,12 @@ static int value(rd_t *r, int depth)
             tmp[k++] = (char)*r->p++;
         tmp[k] = 0;
         int n = node(r->j, GBJS_NUM);
+        char *end;
+        double num = strtod(tmp, &end);
+        if (end != tmp + k || !(num >= -1e15 && num <= 1e15))
+            return -1;
         if (n >= 0)
-            r->j->n[n].num = strtod(tmp, NULL);
+            r->j->n[n].num = num;
         return n;
     }
     return -1;

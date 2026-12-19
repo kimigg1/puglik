@@ -7,14 +7,20 @@
 *{box-sizing:border-box}body{background:#101012;color:#f8f6fa;font:16px/1.45 system-ui,sans-serif;margin:0}main{max-width:1180px;padding:0 36px;margin:auto}header,.row,nav{display:flex;align-items:center;gap:12px}header{justify-content:space-between;padding:25px 0;border-bottom:1px solid #303036}header b{font-size:23px;letter-spacing:-.7px}b em{display:inline-block;background:#ff60ac;width:11px;height:16px;border-radius:68% 32% 64% 36%;transform:rotate(25deg);margin-right:3px}b em+em{position:relative;top:-3px;margin-right:10px}button,input,a{font:inherit;color:inherit}button{border:none;border-radius:30px;background:#27272c;padding:11px 20px;cursor:pointer;font-size:15px;transition:background .16s}button:hover,button:focus-visible{background:#3a363d}button[aria-pressed=true],.solid{background:#ff89bd;color:#230f1b}.solid:hover{background:#ffb1d4}button:disabled{opacity:.38;cursor:default}#usb{font-weight:600}small,.hint,footer{color:#aaa6b1;font-size:14px}small{letter-spacing:.1em;font-size:12px;color:#ff89bd;text-transform:uppercase}h1{font-size:clamp(34px,4.2vw,66px);margin:8px 0 18px;font-weight:650;letter-spacing:-.055em;line-height:1.04}section{display:grid;grid-template-columns:1fr 1.12fr;align-items:center;padding:44px 0;gap:5%}#stage{aspect-ratio:1;max-width:395px;width:95%;margin:auto;border-radius:50%;background:#000;box-shadow:0 0 0 2px #38373d,0 0 0 9px #1c1c20,0 15px 45px #0005;overflow:hidden;position:relative}video{display:block;width:100%;height:100%;object-fit:cover}#stage video{width:85%;height:85%;margin:7.5% auto}#desc{margin:8px 0 23px;color:#b9b6c1;max-width:420px;min-height:44px}#message{max-width:425px;min-height:44px;margin:17px 0 0}.row{flex-wrap:wrap;gap:8px}#pause{min-width:100px}nav{justify-content:space-between;border-top:1px solid #323238;padding:25px 0;flex-wrap:wrap}input{background:#1d1d21;border:1px solid #3b3941;border-radius:28px;padding:12px 19px;width:230px;max-width:100%}#list{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}#list button{border:1px solid #2e2e33;overflow:hidden;text-align:left;background:#1a1a1d;padding:0;border-radius:19px;color:#faf8fa}#list button:hover,#list button[aria-pressed=true]{border-color:#ff8bbc;background:#2e202a}#list video{height:auto;aspect-ratio:1.35;object-fit:cover;background:#000;pointer-events:none}#list span{padding:13px 15px;display:block;font-weight:550;font-size:15px}#list i{color:#98959f;font-size:12px;font-style:normal;margin-right:11px;font-variant-numeric:tabular-nums}footer{margin:40px 0;padding-top:20px;border-top:1px solid #303035}a{color:#ffc1df;text-decoration:none}
 @media(max-width:850px){#list{grid-template-columns:repeat(3,1fr)}main{padding:0 20px}button{padding:10px 14px}#list span{padding:11px}}
 @media(max-width:660px){section{display:flex;flex-direction:column;gap:24px;padding:28px 0 15px;text-align:center}#stage{width:72vw}#list{grid-template-columns:repeat(2,1fr)}.row{justify-content:center}header small{display:none}header{padding:17px 0}#desc,#message{min-height:0}nav{justify-content:center}input{width:100%}#list span{font-size:14px}}
+#android{border-top:1px solid #323238;padding:20px 0;color:#d7d2df}#android summary{cursor:pointer;color:#ffadd2;font-weight:600}#android p{line-height:1.55;max-width:820px}#android img{display:block;margin:20px auto}
 </style>
 </head>
 <body><main>
-<header><b><em></em><em></em>Пуглик</b><div class="row"><small>Версия 2.0</small><button id="usb">Подключить USB</button></div></header>
+<header><b><em></em><em></em>Пуглик</b><div class="row"><small>Версия 2.1</small><button id="usb">Подключить USB</button></div></header>
 <section><div id="stage"><video id="big" muted loop playsinline autoplay aria-label="Выбранная анимация"></video></div>
 <div><small id="counter"></small><h1 id="title"></h1><p id="desc"></p>
 <div class="row"><button id="prev" aria-label="Предыдущий клип">←</button><button id="pause">Пауза</button><button id="next" aria-label="Следующий клип">→</button><button class="solid" id="send" disabled>На Пуглика</button></div>
-<p class="hint" id="message" aria-live="polite">Галерея работает без платы. Для показа на устройстве останови программу чата и подключи USB.</p></div></section>
+<p class="hint" id="message" aria-live="polite">Галерея работает без платы. Подключи Пуглика по USB для синхронизации часов и показа эмоций.</p></div></section>
+<details id="android"><summary>Подключить Android</summary>
+<p>Свайпни влево от глаз, выбери «Настроить связь» и переключи Bluetooth на Android. В приложении <a href="https://gadgetbridge.org/">Gadgetbridge</a> добавь <b>Bangle.js Puglik</b>. Разреши нужные уведомления и включи синхронизацию календаря, если хочешь видеть встречи.</p>
+<p>Быстрые ответы доступны, когда приложение на телефоне разрешает ответ из уведомления. Отправка требует подтверждения. Для кнопки камеры и управления слайдами выбери отдельный режим «Пульт» и подключи Puglik Remote в настройках Bluetooth.</p>
+<img src="android.png" width="1062" height="708" style="max-width:100%;height:auto;border-radius:20px" alt="Телефон, сообщение, подтверждение ответа, маршрут, календарь и настройки в симуляторе">
+</details>
 <nav><div class="row" id="filters"><button data-set="0" aria-pressed="true">Все 80</button><button data-set="1">Новые 30</button><button data-set="2">Реакции</button><button data-set="3">Переходы</button></div><input id="query" type="search" placeholder="Найти эмоцию" aria-label="Поиск"></nav>
 <div id="list"></div>
 <footer>Кадры отрисованы кодом прошивки. Для выбора формы и цвета глаз удерживай палец на лице Пуглика. <a href="https://github.com/kimigg1/puglik">Исходники и инструкция ↗</a></footer>
@@ -57,7 +63,7 @@ async function closePort(){
  port=null
 }
 $("usb").onclick=async()=>{
- if(port){await closePort();$("message").textContent="Порт свободен. Можно снова запустить чат.";return}
+ if(port){await closePort();$("message").textContent="Пуглик отключён.";return}
  if(!navigator.serial){$("message").textContent="Для USB открой страницу в Vivaldi на компьютере.";return}
  try{
  port=await navigator.serial.requestPort({filters:[{usbVendorId:0x303a,usbProductId:0x1001}]})
@@ -68,17 +74,23 @@ $("usb").onclick=async()=>{
  const {done,value}=await reader.read();if(done)break
  const lines=(rest+decoder.decode(value,{stream:true})).split("\n");rest=lines.pop().slice(-1024)
  for(const line of lines)if(line.startsWith("@S ")){try{
- const data=JSON.parse(line.slice(3));if(data.v!=="2.0.0")continue
+ const data=JSON.parse(line.slice(3));if(!/^2\.\d+\.\d+$/.test(data.v)||typeof data.bat!=="number"||typeof data.scr!=="number")continue
+ if(!ready)await writeLine("time "+Math.floor(Date.now()/1000)+" "+(-new Date().getTimezoneOffset()))
  ready=true;$("send").disabled=selected>=76
- $("message").textContent="Пуглик 2.0   /   "+data.bat+"%   /   "+(data.sleep?"Сон":data.fps+" кадр/с")+"   /   Яркость "+data.brightness+"%"
+ $("message").textContent="Пуглик "+data.v+"   /   "+(data.bat<0?"—":data.bat+"%")+"   /   "+(data.sleep?"Сон":data.fps+" кадр/с")+"   /   Яркость "+data.brightness+"%"+(data.ble?"   /   Android":"")
  }catch{}}
- }}finally{reader.releaseLock();reader=null}
- }catch(e){if(e.name!=="NotFoundError")$("message").textContent="Порт занят или отключён. Останови чат и проверь кабель.";await closePort()}
+ }}finally{reader.releaseLock();reader=null;ready=false;$("send").disabled=true}
+ }catch(e){if(e.name!=="NotFoundError")$("message").textContent="Порт занят или отключён. Проверь кабель и закрой другие программы, которые используют порт.";await closePort()}
+}
+async function writeLine(line){
+ if(!port?.writable || port.writable.locked)throw new Error("USB busy")
+ const w=port.writable.getWriter()
+ try{await w.write(new TextEncoder().encode(line+"\n"))}finally{w.releaseLock()}
 }
 $("send").onclick=async()=>{
  if(!ready||selected>=76)return
- const w=port.writable.getWriter()
- try{await w.write(new TextEncoder().encode("mood "+selected+"\n"))}finally{w.releaseLock()}
+ try{await writeLine("mood "+selected)}
+ catch{$("message").textContent="Не удалось отправить. Проверь USB."}
 }
 draw();choose(selected)
 </script></body></html>

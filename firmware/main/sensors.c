@@ -98,7 +98,9 @@ void sensors_tick(uint32_t now)
     }
     if (!app.imu_ok || !due(now, next_motion))
         return;
-    int want = app.charge_rest ? 0 : (!app.dark && app.page == MAZE ? 3 : 1);
+    int want = app.charge_rest
+                   ? 0
+                   : (!app.dark && (app.page == MAZE || app.page == HEARTS || app.page == LABYRINTH) ? 3 : 1);
     if (mode != want && write8(motion, 8, want))
         mode = want;
     next_motion = now + (app.dark ? 100 : mode == 3 ? 16 : eco(app.prefs, app.pct) ? 48 : 32);
@@ -108,7 +110,61 @@ void sensors_tick(uint32_t now)
     int16_t v[6];
     if (i2c_master_transmit_receive(motion, &start, 1, (uint8_t *)v, mode == 3 ? 12 : 6, 25) != ESP_OK)
         return;
+    static uint32_t flat_since, fall_since, lift_since;
+    static bool flipped;
+    uint32_t old = app.pet.shake;
+    int previous = app.pet.clip;
+    uint32_t prev_until = app.pet.until, prev_next = app.pet.next;
     pet_move(&app.pet, v[0] / 8192.f, v[1] / 8192.f, v[2] / 8192.f, now);
+    app.az = v[2];
+    if (app.pet.shake != old) {
+        if (app.prefs.no_shake || app.page != HOME) {
+            app.pet.clip = previous;
+            app.pet.until = prev_until;
+            app.pet.next = prev_next;
+        }
+        if (!app.dark)
+            motion_event(1);
+    }
+    if (v[2] < -6500 && !app.prefs.no_flip) {
+        if (!flat_since)
+            flat_since = now;
+        if (!app.dark && app.page == HOME && now - flat_since > 950) {
+            app.face_down = true;
+            screen(false);
+        }
+    } else {
+        flat_since = 0;
+        if (app.face_down && v[2] > -3400) {
+            app.face_down = false;
+            if (!app.prefs.no_lift && !app.charge_rest)
+                ui_wake();
+        }
+    }
+    if (app.dark && !app.face_down && !app.charge_rest && !app.prefs.no_lift && now - app.last_input > 1200) {
+        if (app.pet.last_g > .23f)
+            lift_since = now;
+        if (lift_since && now - lift_since < 650 && now - lift_since > 120 && v[2] > -1200 &&
+            (abs(v[1]) > 2200 || abs(v[0]) > 2000)) {
+            ui_wake();
+            lift_since = 0;
+        }
+    }
+    if (app.page == HOME && !app.dark && !app.prefs.no_flip) {
+        if (v[1] < -6850 && !flipped) {
+            react(&app.pet, MOOD_SPIN, 3100, now);
+            flipped = true;
+        }
+        if (v[1] > -4200)
+            flipped = false;
+        if (abs(v[0]) + abs(v[1]) + abs(v[2]) < 3100) {
+            if (!fall_since)
+                fall_since = now;
+            if (now - fall_since > 80)
+                react(&app.pet, MOOD_AFRAID, 1900, now);
+        } else
+            fall_since = 0;
+    }
     if (mode == 3) {
         app.pet.ax += v[4] * .000015f;
         app.pet.ay -= v[3] * .000015f;

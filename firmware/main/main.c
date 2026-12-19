@@ -35,6 +35,7 @@ void sync_clock(int64_t epoch, int zone)
     if (epoch < 1700000000LL || epoch > 4102444800LL || zone < -720 || zone > 840)
         return;
     app.zone = zone;
+    app.last_sync = now_ms();
     struct timeval t = {.tv_sec = epoch};
     settimeofday(&t, NULL);
 }
@@ -47,10 +48,11 @@ static void load(void)
 {
     if (nvs_flash_init() != ESP_OK || nvs_open("puglik2", NVS_READWRITE, &config) != ESP_OK)
         return;
-    settings_t s = {0};
+    settings_t s = app.prefs;
     size_t n = sizeof s;
-    if (nvs_get_blob(config, "view", &s, &n) == ESP_OK && n == sizeof s && s.timeout < 5 && s.color < 10 &&
-        s.style < 6 && s.mode < 3 && s.radio < 3 && s.level >= 5 && s.level <= 100)
+    if (nvs_get_blob(config, "view", &s, &n) == ESP_OK && (n == sizeof s || n == 10) && s.timeout < 5 &&
+        s.color < 10 && s.theme < 4 && s.layout < 4 && s.style < 6 && s.mode < 3 && s.radio < 3 &&
+        s.level >= 5 && s.level <= 100)
         app.prefs = s;
 }
 void app_main(void)
@@ -73,6 +75,7 @@ void app_main(void)
     gpio_wakeup_enable(0, GPIO_INTR_LOW_LEVEL);
     esp_sleep_enable_gpio_wakeup();
     app.last_input = app.startup = now_ms();
+    life_start();
     ui_init();
     audio_start();
     usb_start();
@@ -85,12 +88,14 @@ void app_main(void)
         lock();
         uint32_t now = now_ms();
         sensors_tick(now);
+        life_tick(now);
         if (app.dark && (finger_down() || (app.charge_rest && !app.usb)))
             ui_wake();
         ble_tick();
         now = now_ms();
-        bool fast = !app.dark && (app.page == HOME || app.page == LOOK || app.page == MAZE ||
-                                  app.page == MOODS || app.prefs.mode == 2 || now - app.last_input < 800);
+        bool fast = !app.dark && (app.page == HOME || app.page == LOOK || app.page == HEARTS ||
+                                  app.page == LABYRINTH || app.page == MAZE || app.page == MOODS ||
+                                  app.prefs.mode == 2 || now - app.last_input < 800);
         if (fast)
             esp_pm_lock_acquire(boost);
         ui_tick(now);
@@ -106,10 +111,10 @@ void app_main(void)
             last = now;
             count = app.frames;
         }
-        int period = app.dark           ? (app.charge_rest ? 110000 : 80000)
-                     : fast             ? 16667
-                     : chat_recording() ? 10000
-                                        : 20000;
+        int period = app.dark ? (app.charge_rest ? 110000 : 80000)
+                     : fast   ? 16667
+
+                            : 20000;
         unlock();
         next += period;
         int64_t delay = next - esp_timer_get_time();
